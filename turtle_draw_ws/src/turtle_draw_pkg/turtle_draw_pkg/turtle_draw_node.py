@@ -1,39 +1,64 @@
+import os
+from pathlib import Path
+
+import numpy as np
 import rclpy
 from rclpy.node import Node
 from turtlesim.srv import TeleportAbsolute
-import numpy as np
+
+
+def _repo_root():
+    env = os.environ.get('TURTLE_DRAW_REPO')
+    if env:
+        return Path(env).resolve()
+    for parent in [Path.cwd(), *Path.cwd().parents]:
+        if (parent / 'data' / 'raw').is_dir():
+            return parent.resolve()
+    return (Path.home() / 'turtle_draw_repo').resolve()
+
+
+def _pontos_path():
+    return _repo_root() / 'data' / 'processed' / 'pontos_turtle.npy'
+
 
 class TurtleDrawNode(Node):
     def __init__(self):
         super().__init__('turtle_draw_node')
 
-        # Carrega os pontos salvos pela pipeline de visão computacional
-        self.pontos = np.load('/home/superidol/turtle_draw/pontos_turtle.npy')
+        pontos_path = _pontos_path()
+        if not pontos_path.is_file():
+            raise FileNotFoundError(
+                f'Arquivo não encontrado: {pontos_path}. '
+                'Execute src/processar_imagem.py antes de rodar o nó.'
+            )
+
+        # carrega os pontos salvos pela pipeline de visão computacional
+        self.pontos = np.load(pontos_path)
         self.indice_atual = 0
 
-        # Client para teletransportar a tartaruga direto para cada ponto
+        # client para teletransportar a tartaruga direto para cada ponto
         self.teleport_client = self.create_client(TeleportAbsolute, '/turtle1/teleport_absolute')
 
-        # Espera o serviço de teleporte estar disponível
+        # espera o serviço de teleporte estar disponível
         self.get_logger().info('Aguardando turtlesim...')
         self.teleport_client.wait_for_service()
         self.get_logger().info(f'Pronto! Desenhando {len(self.pontos)} pontos...')
 
-        # Timer: a cada 0.05 segundos move a tartaruga pro próximo ponto
+        # a cada 0.05 segundos move a tartaruga pro próximo ponto
         self.timer = self.create_timer(0.05, self.mover)
 
     def mover(self):
-        # Se já visitou todos os pontos, para
+        # se já visitou todos os pontos, para
         if self.indice_atual >= len(self.pontos):
             self.get_logger().info('Desenho concluído!')
             self.timer.cancel()
             return
 
-        # Pega as coordenadas do ponto atual
+        # pega as coordenadas do ponto atual
         x, y = self.pontos[self.indice_atual]
         self.indice_atual += 1
 
-        # Manda a tartaruga ir para esse ponto
+        # manda a tartaruga ir para esse ponto
         req = TeleportAbsolute.Request()
         req.x = float(x)
         req.y = float(y)

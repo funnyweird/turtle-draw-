@@ -1,0 +1,25 @@
+# ROS 2 / colcon
+turtle_draw_ws/build/
+turtle_draw_ws/install/
+turtle_draw_ws/log/
+
+# Dados gerados pelo pipeline (mantém estrutura de pastas)
+data/processed/*
+!data/processed/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Documentos binários (usar Markdown em docs/)
+*.doc
+*.docx
+
+# IDE / SO
+.vscode/
+.idea/
+*.swp
+.DS_Store
